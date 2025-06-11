@@ -1,0 +1,32 @@
+//CONSULTA 1
+//Nou esquema
+MATCH (p:Padro)
+OPTIONAL MATCH (p)-[:consta]->(i:Individu)
+OPTIONAL MATCH (i)-[r:FAMILIA {relacio: 'fill'}]->(:Individu)
+WITH p.any AS AnyPadro, count(DISTINCT i) AS TotalIndividus, count(r) AS TotalFills
+RETURN AnyPadro, TotalIndividus, TotalFills
+ORDER BY AnyPadro ASC;
+
+//Original
+MATCH (h:Habitatge)
+WHERE h.any IS NOT NULL
+OPTIONAL MATCH (h)<-[:VIU]-(i:Individu)
+OPTIONAL MATCH (i)-[r:FAMILIA {relacio: 'fill'}]->(:Individu)
+WITH h.any AS AnyPadro, count(DISTINCT i) AS TotalIndividus, count(r) AS TotalFills
+RETURN AnyPadro, TotalIndividus, TotalFills
+ORDER BY AnyPadro ASC;
+
+
+//CONSULTA 2
+//Nou esquema
+MATCH (p:Padro {any: 1881})-[:consta]->(i:Individu)-[r:FAMILIA]->(j:Individu)
+RETURN i.nom + ' ' + i.cognoms AS Pare,
+       r.relacio AS Relacio,
+       j.nom + ' ' + j.cognoms AS Fill
+
+//Original
+MATCH (i:Individu)-[r:FAMILIA]->(j:Individu)
+WHERE i.any = 1881
+RETURN i.nom + ' ' + i.cognom1 + ' ' + i.cognom2 AS Pare,
+       r.relacio AS Relacio,
+       j.nom + ' ' + j.cognom1 + ' ' + j.cognom2 AS Fill

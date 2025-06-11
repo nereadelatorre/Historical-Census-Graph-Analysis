@@ -1,0 +1,53 @@
+CREATE CONSTRAINT IF NOT EXISTS
+FOR (i:Individu)
+REQUIRE i.id IS UNIQUE;
+
+CREATE CONSTRAINT IF NOT EXISTS
+FOR (h:Habitatge)
+REQUIRE (h.municipi, h.id_llar, h.any) IS UNIQUE;
+
+LOAD CSV WITH HEADERS FROM 'file:///habitatges.csv' AS row
+WITH row
+WHERE row.Id_Llar IS NOT NULL AND row.Municipi IS NOT NULL AND row.Any_Padro IS NOT NULL
+MERGE (h:Habitatge {
+  municipi: row.Municipi,
+  id_llar: toInteger(row.Id_Llar),
+  any: toInteger(row.Any_Padro)
+})
+SET h.carrer = row.Carrer,
+    h.numero = CASE row.Numero WHEN '' THEN null ELSE toInteger(row.Numero) END;
+
+LOAD CSV WITH HEADERS FROM 'file:///individual.csv' AS row
+WITH row
+WHERE row.Id IS NOT NULL
+MERGE (i:Individu {id: toInteger(row.Id)})
+SET i.any = toInteger(row.Year),
+    i.nom = row.name,
+    i.cognom1 = row.surname,
+    i.cognom2 = row.second_surname;
+
+LOAD CSV WITH HEADERS FROM 'file:///viu.csv' AS row
+WITH row
+WHERE row.IND IS NOT NULL AND row.HOUSE_ID IS NOT NULL
+MATCH (i:Individu {id: toInteger(row.IND)})
+MATCH (h:Habitatge {
+  municipi: row.Location,
+  id_llar: toInteger(row.HOUSE_ID),
+  any: toInteger(row.Year)
+})
+MERGE (i)-[:VIU]->(h);
+
+LOAD CSV WITH HEADERS FROM 'file:///familia.csv' AS row
+WITH row
+WHERE row.ID_1 IS NOT NULL AND row.ID_2 IS NOT NULL
+MATCH (p1:Individu {id: toInteger(row.ID_1)})
+MATCH (p2:Individu {id: toInteger(row.ID_2)})
+MERGE (p1)-[r:FAMILIA]->(p2)
+SET r.relacio = row.Relacio_Harmonitzada;
+
+LOAD CSV WITH HEADERS FROM 'file:///same_as.csv' AS row
+WITH row
+WHERE row.Id_A IS NOT NULL AND row.Id_B IS NOT NULL
+MERGE (a:Individu {id: toInteger(row.Id_A)})
+MERGE (b:Individu {id: toInteger(row.Id_B)})
+MERGE (a)-[:SAME_AS]->(b)

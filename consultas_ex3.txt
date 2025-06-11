@@ -1,0 +1,71 @@
+CALL gds.graph.project(
+  'viu-subgraph',
+  ['Individu', 'Habitatge'],
+  {
+    VIU: {
+      orientation: 'UNDIRECTED'
+    }
+  }
+)
+
+MATCH (i:Individu)-[:VIU]->(h:Habitatge)
+WHERE i.any IS NOT NULL AND h.any IS NOT NULL AND h.municipi IS NOT NULL
+RETURN h.municipi AS municipi, h.any AS any, count(*) AS num_parelles
+ORDER BY municipi, any
+
+CALL gds.wcc.stream('viu-subgraph')
+YIELD nodeId, componentId
+WITH gds.util.asNode(nodeId) AS node, componentId
+WITH componentId, collect(DISTINCT labels(node)) AS tipus
+WITH componentId, 
+     any(t IN tipus WHERE 'Habitatge' IN t) AS teHabitatge
+WHERE NOT teHabitatge
+RETURN count(*) AS num_components_sense_habitatge
+
+MATCH (h1:Habitatge), (h2:Habitatge)
+WHERE h1.carrer = h2.carrer AND h1.numero = h2.numero AND h1.pipí = h2.pipí
+AND h1.municipi = h2.municipi AND h1.any_*padro < h2.any_*padro
+MERGE (h1)-[:MATEIX_*HAB]->(h2)
+
+MATCH (h:Habitatge)
+WITH h.carrer AS carrer, h.numero AS numero, h.municipi AS municipi, count(*) AS total
+WHERE carrer IS NOT NULL AND municipi IS NOT NULL AND total > 1
+RETURN carrer, numero, municipi, total
+ORDER BY total DESC
+LIMIT 20
+
+MATCH (h1:Habitatge), (h2:Habitatge)
+WHERE h1.carrer = h2.carrer
+AND (h1.numero = h2.numero OR h1.numero IS NULL OR h2.numero IS NULL)
+AND h1.municipi = h2.municipi
+AND h1.any < h2.any
+MERGE (h1)-[:MATEIX_*HAB]->(h2)
+RETURN count(*) AS relacions_*creades
+
+
+CALL gds.graph.project(
+  'sim-subgraph',
+  ['Individu', 'Habitatge'],
+  {
+    VIU: {orientation: 'UNDIRECTED'},
+    FAMILIA: {orientation: 'UNDIRECTED'},
+    MATEIX_HAB: {orientation: 'UNDIRECTED'}
+  }
+)
+
+CALL gds.nodeSimilarity.stream('sim-subgraph')
+YIELD node1, node2, similarity
+WITH 
+  gds.util.asNode(node1) AS a, 
+  gds.util.asNode(node2) AS b, 
+  similarity
+WHERE 
+  a:Individu 
+  AND b:Individu 
+  AND similarity > 0.8
+MERGE (a)-[:SAME_AS {score: similarity}]->(b)
+RETURN a.nom, a.cognom1, b.nom, b.cognom1, similarity
+ORDER BY similarity DESC
+LIMIT 20;
+
+

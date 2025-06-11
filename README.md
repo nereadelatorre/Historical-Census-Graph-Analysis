@@ -21,7 +21,7 @@ El projecte es basa en un conjunt de dades digitalitzades de padrons, que conten
 ## Estructura del repositori
 
 - **importacio_graf.txt**, **importacio_graf_opcional.txt**, **consultes_ex2.txt**,  **consultas_ex3.txt**, **consultes_opcional.txt** – Scripts Cypher per importació i consultes
-- **informe.pdf** – Informe amb la resolució detallada dels exercicis  
+- **projecte_neo4j.pdf.pdf** – Informe amb la resolució detallada dels exercicis  
 - **README.md** – Aquest fitxer
 
 ## Autoria i Treball en Equip

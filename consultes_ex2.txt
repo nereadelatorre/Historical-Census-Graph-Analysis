@@ -1,0 +1,101 @@
+// CONSULTES EXERCICI 2
+// a
+MATCH (i:Individu)-[:VIU]->(h:Habitatge) 
+WHERE toLower(h.municipi) = "cr" 
+WITH h.any AS any_padro, i 
+WHERE i.cognom1 IS NOT NULL AND i.cognom1 <> "nan" 
+      AND i.cognom2 IS NOT NULL AND i.cognom2 <> "nan" 
+WITH any_padro, collect(DISTINCT i.cognom1 + " " + i.cognom2) AS cognoms, count(DISTINCT i) AS habitants 
+RETURN any_padro AS Any, habitants AS NumHabitants, cognoms 
+ORDER BY Any
+
+// b
+// amb graf:
+MATCH (altre:Individu)-[:VIU]->(h:Habitatge)<-[:VIU]-(i:Individu) 
+WHERE i.nom = "rafel"  
+   AND i.cognom1 = "marti"  
+   AND h.any = 1838  
+   AND toLower(h.municipi) = "sfll" 
+RETURN i, h, altre
+
+// amb llista:
+MATCH (altre:Individu)-[:VIU]->(h:Habitatge)<-[:VIU]-(i:Individu) 
+WHERE i.nom = "rafel" AND i.cognom1 = "marti" 
+   AND h.any = 1838 AND toLower(h.municipi) = "sfll" 
+   AND altre.id <> i.id 
+RETURN altre.nom, altre.cognom1, altre.cognom2
+
+// c
+MATCH (base:Individu {nom: "miguel", cognom1: "estape", cognom2: "bofill"})
+OPTIONAL MATCH (base)-[:SAME_AS*0..]-(variant)
+WITH COLLECT(DISTINCT variant.nom) AS noms,
+   COLLECT(DISTINCT variant.cognom1) AS cognoms1,
+   COLLECT(DISTINCT variant.cognom2) AS cognoms2
+RETURN
+   "miguel" AS nom,
+    [x IN cognoms1 WHERE x IS NOT NULL AND x <> "nan"] AS llista_cognoms,
+    [x IN cognoms2 WHERE x IS NOT NULL AND x <> "nan"] AS llista_segons_cognoms
+
+// d
+// 1a variant: tenint en compte habitatges que tenen almenys 1 fill
+CALL {
+  MATCH (h:Habitatge {municipi: 'SFLL', any: 1881})
+  OPTIONAL MATCH (h)<-[:VIU]-(:Individu)-[r:FAMILIA]->(:Individu)
+  WHERE r.relacio IN ['fill', 'filla']
+  WITH h, count(r) AS numFills
+  // Nomes volem els que tinguin un o mes fills
+  WHERE numFills >= 1
+  RETURN count(h) AS numHouses
+}
+MATCH (h:Habitatge {municipi: 'SFLL', any: 1881})
+OPTIONAL MATCH (h)<-[:VIU]-(:Individu)-[r:FAMILIA]->(:Individu)
+WHERE r.relacio IN ['fill', 'filla']
+WITH numHouses, count(r) AS totalChildren
+RETURN
+  totalChildren AS `Total De Fills`,
+  numHouses AS `Nombre d habitatges amb fills`,
+  toFloat(totalChildren) / numHouses AS `Mitja fills per habitatge`;
+
+// 2a variant: considerant tots els habitatges
+CALL {
+  MATCH (h:Habitatge {municipi: 'SFLL', any: 1881})
+  RETURN count(DISTINCT h) AS numHouses
+}
+MATCH (h:Habitatge {municipi: 'SFLL', any: 1881})
+OPTIONAL MATCH (h)<-[:VIU]-(:Individu)-[r:FAMILIA]->(:Individu)
+WHERE r.relacio IN ['fill', 'filla']
+WITH numHouses, count(r) AS totalChildren
+RETURN
+  totalChildren AS 'Total De Fills',
+  numHouses AS 'Nombre dHabitatges',
+  toFloat(totalChildren) / numHouses AS 'Mitja fills per habitatge';
+
+// e
+MATCH (cap:Individu)-[:FAMILIA {relacio: 'jefe'}]->(:Individu)
+MATCH (cap)-[:VIU]->(h:Habitatge)
+WHERE toLower(h.municipi) = "cr"
+MATCH (cap)-[r:FAMILIA]->(fill:Individu)
+WHERE r.relacio IN ['fill', 'filla']
+WITH cap, COUNT(fill) AS numFills
+WHERE numFills > 3
+    
+RETURN cap.nom AS nom, cap.cognom1 AS cognom1, cap.cognom2 AS cognom2, numFills
+ORDER BY numFills DESC
+LIMIT 20
+
+// f
+CALL {
+      MATCH (h:Habitatge {municipi: 'SFLL'})<-[:VIU]-(i:Individu)
+      WITH h.any AS any, h.carrer AS carrer, count(i) AS habitants
+      RETURN any, min(habitants) AS minHabitants
+    }
+WITH any, minHabitants
+MATCH (h:Habitatge {municipi: 'SFLL', any: any})<-[:VIU]-(i:Individu)
+WITH any, h.carrer AS carrer, count(i) AS habitants, minHabitants
+WHERE habitants = minHabitants
+RETURN
+  any AS AnyPadro,
+  carrer AS CarrerAmbMenysHabitants,
+  habitants AS NombreDHabitants
+ORDER BY any ASC;
+
